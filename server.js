@@ -37,9 +37,9 @@ async function llm(system, user) {
     const r = await fetch(E.LLM_URL, {
       method: 'POST', signal: AbortSignal.timeout(4000),
       headers: { Authorization: 'Bearer ' + E.LLM_KEY, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: E.LLM_MODEL, max_tokens: 60, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] })
+      body: JSON.stringify({ model: E.LLM_MODEL, max_tokens: 400, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] })
     });
-    return (await r.json()).choices[0].message.content.trim();
+    return (await r.json()).choices[0].message.content.trim() || null;
   } catch { return null; }
 }
 
