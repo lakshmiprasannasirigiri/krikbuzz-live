@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Krikbuzz Live</title>
+<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0a1020;--card:#121a2e;--ink:#f3f1ea;--dim:#9da5b8;--lime:#e3b857;--red:#d64550;--line:#25304a}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0 auto;max-width:30rem;padding:.75rem .75rem 6rem;background:var(--bg);color:var(--ink);font:15px/1.5 "Source Sans 3",system-ui,sans-serif}
+header{padding:1.25rem;border-radius:18px;background:var(--card);border:1px solid var(--line);border-top:3px solid var(--lime);box-shadow:0 12px 32px #0006}
+#team{font-weight:600;color:var(--lime)}#runs{font-size:4.5rem;font-weight:800;line-height:1.15;letter-spacing:-.04em}
+#meta{color:var(--dim);font-size:.85rem}
+#over{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:1rem;min-height:2.25rem}
+#over span{display:grid;place-items:center;width:2.25rem;height:2.25rem;border-radius:50%;background:#fff2;font-weight:600;font-size:.8rem}
+#over .four,#over .six{background:var(--lime);color:var(--bg)}#over .out{background:var(--red);color:#fff}
+h2{font-size:1.1rem;margin:1.5rem .25rem .75rem}
+input,button{font:inherit;min-height:3rem;border:0;border-radius:10px;padding:.6rem 1rem;color:var(--ink);background:var(--card)}
+input{border:1px solid var(--line);width:100%;margin-bottom:.5rem}
+button{background:var(--lime);color:var(--bg);font-weight:600;cursor:pointer}
+:focus-visible{outline:3px solid var(--lime);outline-offset:2px}
+ul,ol{list-style:none;margin:0 0 .75rem;padding:0;max-height:24rem;overflow:auto}
+li{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:.75rem 1rem;margin-bottom:.5rem}
+#feed li.four,#feed li.six{border:1px solid var(--lime)}#feed li.out{border:1px solid var(--red)}
+#board{counter-reset:r}#board li{counter-increment:r}#board li::before{content:counter(r);color:var(--lime);font-weight:800;margin-right:.75rem}
+#chat li{width:fit-content;max-width:85%;border-radius:4px 18px 18px 18px}
+.pick{display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem;border:0;padding:0;margin:0 0 .75rem}
+.pick label{background:var(--card);box-shadow:0 0 0 1px var(--line);border-radius:10px;padding:1.1rem 0;text-align:center;font-weight:800;border:2px solid transparent}
+.pick input{position:absolute;opacity:0;width:1px;min-height:0}
+.pick label:has(:checked){border-color:var(--lime);color:var(--lime)}
+.pick label:has(:focus-visible){outline:3px solid var(--lime)}
+form>button{width:100%}
+#auth button{width:calc(50% - .25rem)}
+#msg{color:var(--lime);text-align:center}
+#answer{color:var(--dim)}
+nav{position:fixed;left:50%;transform:translateX(-50%);bottom:max(.75rem,env(safe-area-inset-bottom));width:min(28rem,94%);display:flex;gap:.25rem;padding:.35rem;background:var(--card);border:1px solid var(--line);border-radius:14px}
+nav button{flex:1;background:none;color:var(--dim)}
+nav button[aria-pressed=true]{background:var(--lime);color:var(--bg)}
+@media(min-width:800px){
+body{max-width:72rem;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto auto auto 1fr;column-gap:2rem;align-content:start;min-height:100vh;padding:1.5rem 2rem 6rem}
+header{grid-column:1;grid-row:1/span 4;align-self:start;position:sticky;top:1.5rem}
+#msg,section,#gate{grid-column:2;min-width:0}
+ul,ol{max-height:60vh}
+}
+</style>
+<header aria-live="polite"><div id="team">Connecting…</div><div id="runs">–</div><div id="meta"></div><div id="over" aria-label="This over"></div></header>
+<p id="msg" role="status"></p>
+<section data-tab="live"><h2>Ball by ball</h2><ul id="feed"><li>Waiting for the first ball.</li></ul></section>
+<section data-tab="play" hidden><h2>Predict the next over</h2>
+<form id="predictions"><fieldset class="pick" aria-label="Runs in next over">
+<label><input type="radio" name="bucket" value="0-5" checked>0-5</label><label><input type="radio" name="bucket" value="6-10">6-10</label><label><input type="radio" name="bucket" value="11+">11+</label>
+</fieldset><button>Lock prediction</button></form><h2>Leaderboard</h2><ol id="board"></ol></section>
+<section data-tab="asks" hidden><h2>Ask the match</h2>
+<form id="ask"><input name="question" placeholder="Who is the top scorer?" aria-label="Question" required><button>Ask</button></form><p id="answer" aria-live="polite"></p></section>
+<section data-tab="fans" hidden><h2>Fan chat</h2><ul id="chat"></ul>
+<form id="chatform"><input name="text" maxlength="200" placeholder="Say something" aria-label="Chat message" required><button>Send</button></form></section>
+<div id="gate" hidden><form id="auth"><h2>Log in to play</h2>
+<input name="name" placeholder="Name (sign up only)" aria-label="Name">
+<input name="email" type="email" placeholder="Email" aria-label="Email" required>
+<input name="password" type="password" placeholder="Password" aria-label="Password" required>
+<button value="login">Log in</button> <button value="signup">Sign up</button></form></div>
+<nav aria-label="Sections"><button data-go="live" aria-pressed="true">Live</button><button data-go="play" aria-pressed="false">Predict</button><button data-go="asks" aria-pressed="false">Ask</button><button data-go="fans" aria-pressed="false">Chat</button></nav>
+<script>
+document.querySelector('nav').onclick = e => {
+  const go = e.target.dataset.go; if (!go) return;
+  document.querySelectorAll('[data-tab]').forEach(x => x.hidden = x.dataset.tab !== go);
+  document.querySelectorAll('[data-go]').forEach(x => x.setAttribute('aria-pressed', x.dataset.go === go));
+  document.getElementById('gate').hidden = go === 'live';
+};
+
+const $ = id => document.getElementById(id);
+let token = null, since = 0, current = null, legal = 0;
+try { token = localStorage.getItem('token'); } catch {}
+const say = t => $('msg').textContent = t;
+async function api(path, data) {
+  const r = await fetch(path, data && { method: 'POST', headers: { Authorization: 'Bearer ' + token }, body: JSON.stringify(data) });
+  const j = await r.json();
+  if (!r.ok) throw Error(j.error);
+  return j;
+}
+function item(list, text, top) {
+  const li = document.createElement('li'); li.textContent = text;
+  top ? list.prepend(li) : list.append(li);
+  while (list.children.length > 60) (top ? list.lastChild : list.firstChild).remove();
+  return li;
+}
+function show(s) {
+  current = s; const [o, b] = s.overs.split('.'); legal = o * 6 + +b;
+  $('team').textContent = s.team; $('runs').textContent = s.runs + '/' + s.wickets;
+  $('meta').textContent = `Overs ${s.overs}, run rate ${s.rate}` + (s.target ? `, target ${s.target}` : '');
+}
+function connect() {
+  const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?matchId=demo&since=${since}`);
+  ws.onopen = () => { say(''); $('chat').textContent = ''; };
+  ws.onmessage = e => {
+    const m = JSON.parse(e.data);
+    if (m.type === 'chat') return item($('chat'), m.name + ': ' + m.text);
+    const label = `${m.over ?? ''}.${m.ball ?? ''}`;
+    if (m.type === 'commentary') { const li = $('b' + m.seq); if (li) li.textContent = li.dataset.label + ' ' + m.text; return; }
+    if (m.seq <= since) return;
+    if (!since || $('feed').firstChild?.id === '') $('feed').textContent = '';
+    since = m.seq; show(m.score);
+    const li = item($('feed'), label + ' ' + m.commentary, true); li.id = 'b' + m.seq;
+    const kind = m.wicket ? 'out' : !m.extra && m.runs === 4 ? 'four' : !m.extra && m.runs === 6 ? 'six' : '';
+    li.className = kind;
+    const key = `${m.run}-${m.innings}-${m.over}`;
+    if ($('over').dataset.key !== key) { $('over').textContent = ''; $('over').dataset.key = key; }
+    const dot = document.createElement('span');
+    dot.className = kind; dot.textContent = m.wicket ? 'W' : m.extra === 'wide' ? 'Wd' : m.extra ? 'Nb' : m.runs;
+    $('over').append(dot); li.dataset.label = label;
+  };
+  ws.onclose = () => { say('Connection lost. Reconnecting…'); setTimeout(connect, 1000); };
+}
+function submit(id, fn) {
+  $(id).onsubmit = async e => {
+    e.preventDefault(); say('');
+    try { await fn(Object.fromEntries(new FormData(e.target)), e); } catch (x) { say(x.message); if (x.message === 'Log in first') $('auth').hidden = false; }
+  };
+}
+submit('auth', async (d, e) => {
+  const r = await api('/api/auth/' + e.submitter.value, d);
+  token = r.token; try { localStorage.setItem('token', token); } catch {}
+  $('auth').hidden = true; say('Logged in as ' + r.user.name);
+});
+submit('predictions', async d => {
+  const over = legal ? Math.floor((legal - 1) / 6) + 1 : 0;
+  await api('/api/matches/demo/predictions', { innings: current.innings, over, bucket: d.bucket });
+  say(`Prediction locked for over ${over + 1}`);
+});
+submit('ask', async d => { $('answer').textContent = 'Checking…'; $('answer').textContent = (await api('/api/matches/demo/ask', d)).answer; });
+submit('chatform', async (d, e) => { await api('/api/matches/demo/chat', d); e.target.reset(); });
+async function board() {
+  try {
+    const rows = await api('/api/matches/demo/leaderboard');
+    $('board').textContent = rows.length ? '' : 'No predictions yet. Make the first one.';
+    rows.slice(0, 10).forEach(r => item($('board'), `${r.name}: ${r.points} points`));
+  } catch { $('board').textContent = 'Leaderboard unavailable. Retrying.'; }
+}
+if (token) $('auth').hidden = true;
+api('/api/matches/demo').then(m => { show(m.score); since = m.since; connect(); }).catch(() => say('Could not load the match. Refresh to retry.'));
+board(); setInterval(board, 5000);
+</script>
+</html>
