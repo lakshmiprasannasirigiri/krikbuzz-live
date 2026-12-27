@@ -1,6 +1,7 @@
 const http = require('http'), fs = require('fs'), crypto = require('crypto');
 const { DatabaseSync } = require('node:sqlite');
 const { WebSocketServer } = require('ws');
+const { points, overs, runRate } = require('./score');
 const E = process.env, SECRET = E.SECRET || crypto.randomBytes(32).toString('hex');
 
 const db = new DatabaseSync(E.DB || 'krik.db');
@@ -55,7 +56,7 @@ function reset(runId, innings = 1, target = null) {
 reset((last?.run || 0) + 1);
 const score = () => ({
   team: TEAMS[S.innings - 1].name, innings: S.innings, runs: S.runs, wickets: S.wickets, target: S.target,
-  overs: `${Math.floor(S.legal / 6)}.${S.legal % 6}`, rate: S.legal ? (S.runs * 6 / S.legal).toFixed(2) : '0.00'
+  overs: overs(S.legal), rate: runRate(S.runs, S.legal)
 });
 const clients = new Set();
 const broadcast = m => { const s = JSON.stringify(m); for (const c of clients) if (c.readyState === 1) c.send(s); };
@@ -121,9 +122,8 @@ function leaderboard() {
     const done = o.filter(b => !b.extra).length === 6 || (o.length && all.at(-1).seq > o.at(-1).seq);
     pts[p.user] ||= { name: p.name, points: 0 };
     if (!done) continue;
-    const n = o.reduce((a, b) => a + b.runs, 0), actual = n <= 5 ? 0 : n <= 10 ? 1 : 2;
-    const gap = Math.abs(actual - ['0-5', '6-10', '11+'].indexOf(p.bucket));
-    pts[p.user].points += gap === 0 ? 10 : gap === 1 ? 3 : 0;
+    const n = o.reduce((a, b) => a + b.runs, 0);
+    pts[p.user].points += points(p.bucket, n);
   }
   return Object.values(pts).sort((a, b) => b.points - a.points);
 }
